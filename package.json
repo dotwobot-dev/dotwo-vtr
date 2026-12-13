@@ -41,6 +41,7 @@
     "files": [
       "electron/**/*",
       "public/**/*",
+      "build/icon.png",
       "package.json"
     ],
     "extraResources": [

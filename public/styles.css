@@ -243,7 +243,7 @@ fieldset select {
 
 .playlist-panel {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   gap: 12px;
   padding: 14px;
 }
@@ -446,3 +446,13 @@ fieldset select {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Keep long filenames inside the fixed playlist column, without losing the full tooltip. */
+.playlist-panel, .playlist, .playlist-item, .item-top { min-width: 0; max-width: 100%; }
+.item-name { min-width: 0; flex: 1 1 0; }
+.item-meta, .item-error { overflow-wrap: anywhere; }
+.header-actions { flex-wrap: wrap; }
+#display-status { font-size: .8rem; color: var(--muted); }
+.update-panel { border-top: 1px solid var(--line); padding-top: 10px; }
+.update-panel label { display: block; margin: 8px 0; }
+.update-panel p { overflow-wrap: anywhere; font-size: .82rem; }

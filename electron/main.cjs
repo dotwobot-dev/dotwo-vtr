@@ -7,6 +7,8 @@ const { pathToFileURL } = require("url");
 
 let controlWindow;
 let displayWindow;
+let updateOffer = null;
+const { checkForUpdate, isApprovedDownload } = require("./updates.cjs");
 let lastDisplayState = null;
 let exitCleanupStarted = false;
 let exitCleanupFinished = false;
@@ -101,6 +103,14 @@ function getDisplays() {
   }));
 }
 
+function displayIsOpen() {
+  return Boolean(displayWindow && !displayWindow.isDestroyed());
+}
+
+function notifyDisplayState() {
+  controlWindow?.webContents.send("display:status", displayIsOpen());
+}
+
 async function createDisplayWindow(displayId) {
   const displays = screen.getAllDisplays();
   const targetDisplay = displays.find(display => display.id === Number(displayId)) || displays[1] || displays[0];
@@ -111,6 +121,7 @@ async function createDisplayWindow(displayId) {
     displayWindow.setFullScreen(true);
     displayWindow.focus();
     if (lastDisplayState) displayWindow.webContents.send("display:state", lastDisplayState);
+    notifyDisplayState();
     return true;
   }
 
@@ -133,11 +144,19 @@ async function createDisplayWindow(displayId) {
   displayWindow.on("closed", () => {
     displayWindow = null;
     controlWindow?.webContents.send("display:closed");
+    notifyDisplayState();
   });
 
-  await displayWindow.loadFile(path.join(__dirname, "..", "public", "display.html"));
-  if (lastDisplayState) displayWindow.webContents.send("display:state", lastDisplayState);
-  return true;
+  const openingWindow = displayWindow;
+  try {
+    await openingWindow.loadFile(path.join(__dirname, "..", "public", "display.html"));
+    if (!openingWindow.isDestroyed() && lastDisplayState) openingWindow.webContents.send("display:state", lastDisplayState);
+    notifyDisplayState();
+    return displayIsOpen();
+  } catch (error) {
+    if (!openingWindow.isDestroyed()) openingWindow.close();
+    throw error;
+  }
 }
 
 function sendPlaylistUpdate() {
@@ -502,6 +521,10 @@ function terminateRunningChildren() {
 }
 
 app.whenReady().then(async () => {
+  // Same source image as build/icon.icns; explicit in development (Electron otherwise uses its own Dock icon).
+  const icon = path.join(__dirname, "..", "build", "icon.png");
+  if (process.platform === "darwin" && fs.existsSync(icon)) app.dock.setIcon(icon);
+  app.setAboutPanelOptions({ applicationName: "DoTwo VTR", applicationVersion: app.getVersion(), applicationIcon: icon });
   await resetStagingRoot();
   createControlWindow();
 
@@ -551,6 +574,16 @@ ipcMain.handle("media:import", (_event, paths) => importMedia(paths));
 ipcMain.handle("playlist:clear", () => clearPlaylist());
 ipcMain.handle("playlist:remove", (_event, id) => removeItem(id));
 ipcMain.handle("playlist:reveal", (_event, id) => revealItem(id));
+ipcMain.handle("display:status", () => displayIsOpen());
+ipcMain.handle("updates:check", async (_event, includePrerelease) => {
+  updateOffer = await checkForUpdate({ currentVersion: app.getVersion(), includePrerelease: includePrerelease === true });
+  return updateOffer;
+});
+ipcMain.handle("updates:download", async () => {
+  if (updateOffer?.status !== "available" || !isApprovedDownload(updateOffer.url)) return false;
+  await shell.openExternal(updateOffer.url);
+  return true;
+});
 ipcMain.handle("display:open", (_event, displayId) => createDisplayWindow(displayId));
 ipcMain.handle("display:close", () => {
   if (displayWindow && !displayWindow.isDestroyed()) displayWindow.close();

@@ -10,6 +10,14 @@ contextBridge.exposeInMainWorld("vtr", {
   revealItem: id => ipcRenderer.invoke("playlist:reveal", id),
   openDisplay: displayId => ipcRenderer.invoke("display:open", displayId),
   closeDisplay: () => ipcRenderer.invoke("display:close"),
+  displayStatus: () => ipcRenderer.invoke("display:status"),
+  checkUpdates: includeBeta => ipcRenderer.invoke("updates:check", includeBeta),
+  downloadUpdate: () => ipcRenderer.invoke("updates:download"),
+  onDisplayStatus: callback => {
+    const listener = (_event, open) => callback(open);
+    ipcRenderer.on("display:status", listener);
+    return () => ipcRenderer.removeListener("display:status", listener);
+  },
   setDisplayState: state => ipcRenderer.send("display:state", state),
   sendDisplayCommand: command => ipcRenderer.send("display:command", command),
   onPlaylistUpdate: callback => {

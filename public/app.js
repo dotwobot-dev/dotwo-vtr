@@ -2,6 +2,8 @@
   const els = {
     screenSelect: document.getElementById("screen-select"),
     openDisplay: document.getElementById("open-display"),
+    closeDisplay: document.getElementById("close-display"),
+    displayStatus: document.getElementById("display-status"),
     previewImage: document.getElementById("preview-image"),
     previewVideo: document.getElementById("preview-video"),
     blackPreview: document.getElementById("black-preview"),
@@ -198,7 +200,7 @@
       return `
         <button class="playlist-item${active ? " is-active" : ""}${item.status === "error" ? " is-error" : ""}" type="button" data-index="${index}">
           <span class="item-top">
-            <span class="item-name">${escapeHtml(item.name)}</span>
+            <span class="item-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</span>
             <span class="item-kind">${item.type}</span>
           </span>
           <span class="item-meta">${escapeHtml(meta)}</span>
@@ -348,13 +350,53 @@
     syncSeek();
   });
 
-  window.vtr.onDisplayClosed(() => {
-    setStatus("Salida cerrada.");
-  });
+  let outputBusy = false;
+  let outputOpen = false;
+  const renderOutput = () => {
+    els.openDisplay.disabled = outputBusy || outputOpen;
+    els.closeDisplay.disabled = outputBusy || !outputOpen;
+    els.displayStatus.textContent = outputOpen ? "Salida abierta" : "Salida cerrada";
+  };
+  window.vtr.onDisplayStatus(open => { outputOpen = open === true; renderOutput(); });
+  window.vtr.onDisplayClosed(() => { outputOpen = false; renderOutput(); setStatus("Salida cerrada."); });
+  window.vtr.displayStatus().then(open => { outputOpen = open === true; renderOutput(); }).catch(() => setStatus("No se pudo consultar la salida."));
+  const changeOutput = async open => {
+    if (outputBusy) return;
+    outputBusy = true; renderOutput();
+    try {
+      if (open) { await window.vtr.openDisplay(els.screenSelect.value); syncDisplay(); }
+      else await window.vtr.closeDisplay();
+    } catch { setStatus("No se pudo cambiar la salida."); }
+    finally {
+      try { outputOpen = await window.vtr.displayStatus(); } catch { setStatus("Estado de salida no disponible."); }
+      outputBusy = false; renderOutput();
+    }
+  };
+  els.openDisplay.addEventListener("click", () => changeOutput(true));
+  els.closeDisplay.addEventListener("click", () => changeOutput(false));
 
-  els.openDisplay.addEventListener("click", async () => {
-    await window.vtr.openDisplay(els.screenSelect.value);
-    syncDisplay();
+  const beta = document.getElementById("include-beta");
+  const check = document.getElementById("check-updates");
+  const download = document.getElementById("download-update");
+  const updateStatus = document.getElementById("update-status");
+  beta.addEventListener("change", () => { download.hidden = true; updateStatus.textContent = "Canal cambiado. Vuelve a buscar."; });
+  check.addEventListener("click", async () => {
+    check.disabled = true; beta.disabled = true; download.hidden = true;
+    try {
+      const result = await window.vtr.checkUpdates(beta.checked);
+      updateStatus.textContent = result.status === "available" ? `Disponible ${result.version} (${result.variant})${result.prerelease ? " · beta/RC" : " · estable"}. Descarga e instalación manuales.`
+        : result.status === "current" ? "Sin novedades compatibles en el canal seleccionado."
+        : result.status === "unavailable" ? "Plataforma no compatible con este comprobador."
+        : "No se pudo consultar GitHub. Inténtalo más tarde.";
+      download.hidden = result.status !== "available";
+    } catch { updateStatus.textContent = "No se pudo consultar GitHub."; }
+    finally { check.disabled = false; beta.disabled = false; }
+  });
+  download.addEventListener("click", async () => {
+    download.disabled = true;
+    try { if (!await window.vtr.downloadUpdate()) updateStatus.textContent = "Vuelve a buscar una actualización."; }
+    catch { updateStatus.textContent = "No se pudo abrir la descarga."; }
+    finally { download.disabled = false; }
   });
   els.pickMedia.addEventListener("click", importPickedMedia);
   els.clearPlaylist.addEventListener("click", async () => {

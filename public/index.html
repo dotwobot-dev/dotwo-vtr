@@ -17,6 +17,8 @@
         <div class="header-actions">
           <select id="screen-select" aria-label="Pantalla de salida"></select>
           <button id="open-display" type="button" class="primary">Abrir salida</button>
+          <button id="close-display" type="button" disabled>Cerrar salida</button>
+          <span id="display-status" role="status">Salida cerrada</span>
         </div>
       </header>
 
@@ -96,6 +98,14 @@
 
       <div id="global-status" class="global-status">Sin medios cargados.</div>
       <div id="playlist" class="playlist" aria-label="Lista de reproducción"></div>
+
+      <details class="update-panel">
+        <summary>Actualizaciones (descarga manual)</summary>
+        <label><input id="include-beta" type="checkbox"> Incluir betas (opcional)</label>
+        <button id="check-updates" type="button">Buscar actualización</button>
+        <p id="update-status" role="status">Estable por defecto. No instala automáticamente.</p>
+        <button id="download-update" type="button" hidden>Abrir descarga compatible</button>
+      </details>
 
       <details class="technical-log">
         <summary>Log técnico</summary>
