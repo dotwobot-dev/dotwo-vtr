@@ -1,6 +1,6 @@
 {
   "name": "dotwo-vtr",
-  "version": "0.2.0",
+  "version": "0.2.1-beta.1",
   "description": "Desktop VTR app for local video/image playback on a second display.",
   "author": "Domingo Moreno / DoTwo",
   "license": "Apache-2.0",
